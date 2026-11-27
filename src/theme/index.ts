@@ -15,11 +15,16 @@ import { ZERO_EPSILON } from '../utils/currency';
 /* ------------------------------------------------------------------ palette */
 
 export const mintPalette = {
-  /** Primary brand mint: credit, wealth, primary actions. */
-  primary: '#00A86B',
+  /**
+   * Primary brand mint: credit, wealth, primary actions.
+   * Darkened from #00A86B to the palette's own high-contrast mint (#047857) by
+   * the dark-mode contrast sweep (BATCH-05) so white-on-primary and
+   * primary-on-white text clears WCAG AA 4.5:1 (was 3.08:1).
+   */
+  primary: '#047857',
   /** Hover/active mint for interactive surfaces. */
-  primaryHover: '#059669',
-  primaryActive: '#047857',
+  primaryHover: '#065F46',
+  primaryActive: '#054C3B',
   /** Canvas surfaces for cards and elevated panels. */
   tint50: '#F0FDF7',
   /** Soft hover states, badge accents, paid-status backgrounds. */
@@ -29,20 +34,21 @@ export const mintPalette = {
   /** High-contrast typography for primary labels on light mint backgrounds. */
   dark700: '#047857',
   dark800: '#065F46',
-  /** Negative balances ("you owe"). */
-  debtCrimson: '#E11D48',
+  /** Negative balances ("you owe"). Darkened for AA text contrast on debtTint. */
+  debtCrimson: '#BE123C',
   debtTint: '#FFF1F2',
   /** Positive balances ("you are owed"). */
   creditJade: '#059669',
   slateDark: '#0F172A',
   slateBody: '#334155',
-  slateMuted: '#64748B',
+  slateMuted: '#5D6C80',
   slateFaint: '#94A3B8',
   slateBorder: '#E2E8F0',
   slateDivider: '#EDF2F7',
   surface: '#FFFFFF',
   canvas: '#F8FAFC',
-  warning: '#F59E0B',
+  /** Amber warning; darkened for AA text contrast on white and warningTint. */
+  warning: '#B45309',
   warningTint: '#FEF3C7',
 } as const;
 
@@ -63,7 +69,9 @@ export interface ToneStyle {
 
 export const BALANCE_TONES: Record<BalanceTone, ToneStyle> = {
   credit: {
-    text: mintPalette.creditJade,
+    /* High-contrast mint for text (AA on white and tint50); the brighter
+       creditJade remains available for graphical fills. */
+    text: mintPalette.dark700,
     surface: mintPalette.tint50,
     border: mintPalette.tint100,
     solid: mintPalette.primary,
@@ -258,7 +266,7 @@ export const cleanFinanceMintTheme: ThemeConfig = {
   token: {
     colorPrimary: mintPalette.primary,
     colorInfo: mintPalette.primary,
-    colorSuccess: mintPalette.creditJade,
+    colorSuccess: mintPalette.dark700,
     colorWarning: mintPalette.warning,
     colorError: mintPalette.debtCrimson,
     colorTextBase: mintPalette.slateDark,
@@ -266,6 +274,16 @@ export const cleanFinanceMintTheme: ThemeConfig = {
     colorBgLayout: mintPalette.canvas,
     colorBorder: mintPalette.slateBorder,
     colorBorderSecondary: mintPalette.slateDivider,
+    /*
+     * Dark-mode contrast sweep (BATCH-05): antd derives muted text as a
+     * translucent mix of colorTextBase, which measured 2.94:1 on white — well
+     * below WCAG AA. Pin every muted text level to the palette's muted slate
+     * (≥4.89:1 on every surface the app paints).
+     */
+    colorTextSecondary: mintPalette.slateMuted,
+    colorTextTertiary: mintPalette.slateMuted,
+    colorTextDescription: mintPalette.slateMuted,
+    colorTextPlaceholder: mintPalette.slateMuted,
     borderRadius: radii.md,
     borderRadiusLG: radii.lg,
     borderRadiusSM: radii.sm,
@@ -319,6 +337,10 @@ export const cleanFinanceMintTheme: ThemeConfig = {
       itemSelectedColor: mintPalette.dark700,
       trackBg: '#F1F5F9',
       trackPadding: 3,
+    },
+    Menu: {
+      itemSelectedBg: mintPalette.tint100,
+      itemSelectedColor: mintPalette.dark800,
     },
     Input: {
       paddingBlock: spacing.sm,

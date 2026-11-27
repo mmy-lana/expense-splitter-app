@@ -17,3 +17,5 @@ export type { LedgerSortKey, SearchFilterBarProps } from './SearchFilterBar';
 
 export { MemberBalanceCard, MemberBalanceCardSkeleton } from './MemberBalanceCard';
 export type { MemberBalanceCardProps, MemberBalanceCardSkeletonProps } from './MemberBalanceCard';
+
+export { SampleDataBanner } from './SampleDataBanner';

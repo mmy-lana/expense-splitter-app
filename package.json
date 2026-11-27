@@ -1,7 +1,11 @@
 {
   "name": "expense-splitter-app",
   "private": true,
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -12,25 +16,25 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@ant-design/icons": "latest",
-    "antd": "latest",
-    "bignumber.js": "latest",
-    "canvas-confetti": "latest",
-    "clsx": "latest",
-    "dayjs": "latest",
-    "dexie": "latest",
-    "dexie-react-hooks": "latest",
-    "react": "latest",
-    "react-dom": "latest",
-    "zustand": "latest"
+    "@ant-design/icons": "6.3.4",
+    "antd": "6.6.5",
+    "bignumber.js": "11.1.5",
+    "canvas-confetti": "1.9.4",
+    "clsx": "2.1.1",
+    "dayjs": "1.11.23",
+    "dexie": "4.4.6",
+    "dexie-react-hooks": "4.4.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zustand": "5.0.15"
   },
   "devDependencies": {
-    "@types/canvas-confetti": "latest",
-    "@types/node": "latest",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "@vitejs/plugin-react": "latest",
-    "typescript": "latest",
-    "vite": "latest"
+    "@types/canvas-confetti": "1.9.0",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "typescript": "7.0.2",
+    "vite": "8.3.5"
   }
 }

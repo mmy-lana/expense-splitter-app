@@ -38,6 +38,18 @@ export const SEED_GROUP_IDS = {
   CABIN: 'group-cabin',
 } as const;
 
+/**
+ * Display names of the sample ledgers seeded on first launch.
+ *
+ * The in-app "sample ledgers" disclosure banner renders these names, so the
+ * disclosure copy and the seeded content can never drift apart.
+ */
+export const SAMPLE_LEDGER_NAMES = {
+  KYOTO: 'Kyoto Autumn Retreat',
+  APARTMENT: 'Apt 4B Living',
+  CABIN: 'Sierra Cabin Weekend',
+} as const;
+
 export interface SeedDataset {
   users: UserProfile[];
   groups: Group[];
@@ -423,7 +435,7 @@ function buildGroups(now: string): Group[] {
   return [
     {
       id: SEED_GROUP_IDS.KYOTO,
-      name: 'Kyoto Autumn Retreat',
+      name: SAMPLE_LEDGER_NAMES.KYOTO,
       category: 'TRIP',
       description: 'Ryokan nights, rail passes, and a lot of kaiseki dinners.',
       currency: 'USD',
@@ -440,7 +452,7 @@ function buildGroups(now: string): Group[] {
     },
     {
       id: SEED_GROUP_IDS.APARTMENT,
-      name: 'Apt 4B Living',
+      name: SAMPLE_LEDGER_NAMES.APARTMENT,
       category: 'HOME',
       description: 'Rent, utilities, and the shared grocery run.',
       currency: 'USD',
@@ -452,7 +464,7 @@ function buildGroups(now: string): Group[] {
     },
     {
       id: SEED_GROUP_IDS.CABIN,
-      name: 'Sierra Cabin Weekend',
+      name: SAMPLE_LEDGER_NAMES.CABIN,
       category: 'OTHER',
       description: 'Snow, ski passes, and one very expensive firewood delivery.',
       currency: 'USD',

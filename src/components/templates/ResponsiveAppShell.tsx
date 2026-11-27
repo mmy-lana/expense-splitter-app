@@ -26,6 +26,7 @@ import {
 } from '../../theme';
 import { UserAvatar } from '../atoms/UserAvatar';
 import { CurrencyDisplay } from '../atoms/CurrencyDisplay';
+import { SampleDataBanner } from '../molecules/SampleDataBanner';
 import { useResponsive } from '../../hooks/useResponsive';
 
 /**
@@ -431,6 +432,20 @@ export const ResponsiveAppShell: FC<ResponsiveAppShellProps> = ({
             width: '100%',
           }}
         >
+          {/* Explicit sample-data disclosure (INFO-002): always visible above the
+              page content, on every tab and every viewport. */}
+          <div
+            style={{
+              maxWidth: isDesktop
+                ? layoutMetrics.maxContentWidth
+                : layoutMetrics.maxNarrowContentWidth,
+              margin: '0 auto',
+              width: '100%',
+              marginBottom: spacing.lg,
+            }}
+          >
+            <SampleDataBanner />
+          </div>
           {rail && isDesktop ? (
             <div
               style={{

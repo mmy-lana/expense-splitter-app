@@ -35,7 +35,7 @@ Experience the core ledger mechanics immediately on the live deployment:
 
 * Framework: React 19 (TypeScript)
 * Build Tool: Vite
-* UI Component Library: Ant Design 5 (CSS-in-JS design tokens)
+* UI Component Library: Ant Design 6 (CSS-in-JS design tokens)
 * Storage Layer: Dexie.js (IndexedDB) + dexie-react-hooks
 * State Management: Zustand
 * Financial Math: BigNumber.js
@@ -48,7 +48,7 @@ Experience the core ledger mechanics immediately on the live deployment:
 
 ### Prerequisites
 
-* Node.js 20+
+* Node.js `^20.19.0 || >=22.12.0` (exact range required by Vite 8)
 * pnpm (strictly enforced)
 
 ### Installation
@@ -93,4 +93,10 @@ Data persists locally across four IndexedDB object stores:
 * groups: Ledgers with member rosters, roles (ADMIN/MEMBER), and debt simplification toggles.
 * expenses: Individual financial transactions supporting multiple fractional payers, categorical tagging, receipt data URLs, and four split types (EQUAL, EXACT, PERCENT, SHARES).
 * activities: Transactional audit log tracking entity mutations for historical accountability.
+
+---
+
+## License
+
+MIT — see the [LICENSE](LICENSE) file for details.
 ```

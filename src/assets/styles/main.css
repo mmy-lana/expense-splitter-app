@@ -10,9 +10,9 @@
 
 :root {
   /* Brand */
-  --mint-primary: #00a86b;
-  --mint-primary-hover: #059669;
-  --mint-primary-active: #047857;
+  --mint-primary: #047857;
+  --mint-primary-hover: #065f46;
+  --mint-primary-active: #054c3b;
   --mint-tint-50: #f0fdf7;
   --mint-tint-100: #dcfce7;
   --mint-tint-200: #a7f3d0;
@@ -20,15 +20,15 @@
   --mint-dark-800: #065f46;
 
   /* Balance semantics */
-  --debt-crimson: #e11d48;
+  --debt-crimson: #be123c;
   --debt-tint: #fff1f2;
   --credit-jade: #059669;
-  --warning-amber: #f59e0b;
+  --warning-amber: #b45309;
 
   /* Neutrals */
   --slate-dark: #0f172a;
   --slate-body: #334155;
-  --slate-muted: #64748b;
+  --slate-muted: #5d6c80;
   --slate-faint: #94a3b8;
   --slate-border: #e2e8f0;
   --slate-divider: #edf2f7;

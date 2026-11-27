@@ -46,16 +46,20 @@ const SIZE_MAP: Record<Exclude<UserAvatarSize, number>, number> = {
   xl: 64,
 };
 
-/** Neutral-to-mint palette: every fallback stays inside the design language. */
+/**
+ * Neutral-to-mint palette: every fallback stays inside the design language and
+ * clears WCAG AA 4.5:1 against the white initials it carries (dark-mode
+ * contrast sweep, BATCH-05).
+ */
 export const AVATAR_FALLBACK_COLORS = [
   mintPalette.primary,
-  '#0D9488',
-  '#0284C7',
-  mintPalette.creditJade,
-  '#16A34A',
-  '#4F46E5',
-  '#7C3AED',
-  '#0891B2',
+  '#0F766E',
+  '#0369A1',
+  '#15803D',
+  '#4338CA',
+  '#6D28D9',
+  '#0E7490',
+  '#B45309',
 ] as const;
 
 /**

@@ -185,7 +185,7 @@ export const StatusPill: FC<StatusPillProps> = ({
 
   const accent: { background: string; color: string; border: string; solid: string } =
     tone === 'info'
-      ? { background: '#E0F2FE', color: '#0284C7', border: '#BAE6FD', solid: '#0284C7' }
+      ? { background: '#E0F2FE', color: '#0369A1', border: '#BAE6FD', solid: '#0369A1' }
       : tone === 'warning'
         ? {
             background: mintPalette.warningTint,

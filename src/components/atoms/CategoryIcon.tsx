@@ -40,21 +40,21 @@ export const CATEGORY_META: Record<ExpenseCategory, CategoryMeta> = {
     label: 'Food & Drink',
     icon: <CoffeeOutlined />,
     background: '#FEF3C7',
-    color: '#D97706',
+    color: '#B45309',
   },
   TRANSPORTATION: {
     value: 'TRANSPORTATION',
     label: 'Transportation',
     icon: <CarOutlined />,
     background: '#E0F2FE',
-    color: '#0284C7',
+    color: '#0369A1',
   },
   ENTERTAINMENT: {
     value: 'ENTERTAINMENT',
     label: 'Entertainment',
     icon: <SmileOutlined />,
     background: '#FCE7F3',
-    color: '#DB2777',
+    color: '#BE185D',
   },
   HOME_UTILITIES: {
     value: 'HOME_UTILITIES',
@@ -68,7 +68,7 @@ export const CATEGORY_META: Record<ExpenseCategory, CategoryMeta> = {
     label: 'Lodging',
     icon: <CompassOutlined />,
     background: '#DCFCE7',
-    color: '#059669',
+    color: '#047857',
   },
   SERVICES: {
     value: 'SERVICES',
@@ -82,14 +82,14 @@ export const CATEGORY_META: Record<ExpenseCategory, CategoryMeta> = {
     label: 'Groceries',
     icon: <ShoppingOutlined />,
     background: '#ECFDF5',
-    color: '#00A86B',
+    color: '#15803D',
   },
   GENERAL: {
     value: 'GENERAL',
     label: 'General',
     icon: <AppstoreOutlined />,
     background: '#F1F5F9',
-    color: '#64748B',
+    color: '#5D6C80',
   },
 };
 

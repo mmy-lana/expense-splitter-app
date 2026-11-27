@@ -750,6 +750,163 @@ test('per-expense impact reports a settlement as a pure transfer', () => {
   assertEqual(receiverImpact.net, -50, 'the transfer debits the receiver');
 });
 
+/* ------------------------------------------- settlement solver claim suite */
+
+section('Settlement solver \u2014 README claim: at most N-1 transfers');
+
+const SOLVER_MEMBERS: UUID[] = ['a', 'b', 'c', 'd', 'e', 'f'];
+
+/**
+ * A dense N-participant debt graph: exactly one directional debt per unordered
+ * pair, so all N(N-1)/2 = 15 raw debts exist at once. Amounts carry awkward
+ * cents and are chosen so no balance accidentally cancels to zero. For a pair
+ * `(i, j)` with `i` listed before `j`, `i` fronted the money and `j` owes it.
+ */
+const PAIR_AMOUNTS_CENTS: Record<string, number> = {
+  'a,b': 1203,
+  'a,c': 877,
+  'a,d': 4510,
+  'a,e': 2233,
+  'a,f': 909,
+  'b,c': 3105,
+  'b,d': 1420,
+  'b,e': 6877,
+  'b,f': 2501,
+  'c,d': 9999,
+  'c,e': 314,
+  'c,f': 1618,
+  'd,e': 2718,
+  'd,f': 3141,
+  'e,f': 5926,
+};
+
+function denseGraphExpenses(): ExpenseItem[] {
+  const expenses: ExpenseItem[] = [];
+  for (let i = 0; i < SOLVER_MEMBERS.length; i += 1) {
+    for (let j = i + 1; j < SOLVER_MEMBERS.length; j += 1) {
+      const payer = SOLVER_MEMBERS[i];
+      const debtor = SOLVER_MEMBERS[j];
+      const amount = fromMinorUnits(PAIR_AMOUNTS_CENTS[`${payer},${debtor}`], 'USD');
+      expenses.push(
+        makeExpense({
+          id: `graph-${payer}-${debtor}`,
+          amount,
+          paidBy: [{ userId: payer, amountPaid: amount }],
+          splitType: 'EXACT',
+          participantIds: [debtor],
+          customValues: { [debtor]: amount },
+        })
+      );
+    }
+  }
+  return expenses;
+}
+
+test('a dense N-participant graph of 15 pairwise debts simplifies to at most N-1 transfers', () => {
+  const expenses = denseGraphExpenses();
+  const n = SOLVER_MEMBERS.length;
+
+  let rawDebtCount = 0;
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      assert(
+        calculatePairwiseBalance(SOLVER_MEMBERS[i], SOLVER_MEMBERS[j], expenses, 'USD') !== 0,
+        `every pair must carry a directional debt (${SOLVER_MEMBERS[i]}/${SOLVER_MEMBERS[j]})`
+      );
+      rawDebtCount += 1;
+    }
+  }
+  assertEqual(rawDebtCount, (n * (n - 1)) / 2, 'the raw graph holds N(N-1)/2 directional debts');
+
+  const transfers = calculateSimplifiedDebts(SOLVER_MEMBERS, expenses, 'USD');
+  assert(
+    transfers.length <= n - 1,
+    `expected at most N-1 = ${n - 1} transfers, received ${transfers.length}`
+  );
+  assertEqual(transfers.length, 5, 'the six-person graph needs exactly five payments');
+
+  const expected: Array<{ from: UUID; to: UUID; amount: number }> = [
+    { from: 'f', to: 'b', amount: 127.0 },
+    { from: 'f', to: 'a', amount: 13.95 },
+    { from: 'd', to: 'a', amount: 83.37 },
+    { from: 'd', to: 'c', amount: 17.33 },
+    { from: 'e', to: 'c', amount: 62.16 },
+  ];
+  const shapeOf = (transfer: { fromUserId: UUID; toUserId: UUID; amount: number }): string =>
+    `${transfer.fromUserId}->${transfer.toUserId}:$${transfer.amount.toFixed(2)}`;
+  assertEqual(
+    transfers.map(shapeOf).join(', '),
+    expected
+      .map((transfer) => shapeOf({ fromUserId: transfer.from, toUserId: transfer.to, amount: transfer.amount }))
+      .join(', '),
+    'the greedy plan settles the largest obligations first, to the exact penny'
+  );
+});
+
+test('the simplified plan reconciles every balance to the exact penny', () => {
+  const expenses = denseGraphExpenses();
+  const transfers = calculateSimplifiedDebts(SOLVER_MEMBERS, expenses, 'USD');
+  const netBalances = calculateNetBalances(SOLVER_MEMBERS, expenses, 'USD');
+
+  let positiveTotalMinorUnits = 0;
+  for (const memberId of SOLVER_MEMBERS) {
+    const impact = calculateTransferImpact(transfers, memberId);
+    const expected = toMinorUnits(netBalances.get(memberId)!.toNumber(), 'USD');
+    const actual = toMinorUnits(impact.isOwed, 'USD') - toMinorUnits(impact.owes, 'USD');
+    assertEqual(actual, expected, `transfer impact for ${memberId} reproduces the net balance`);
+    if (expected > 0) positiveTotalMinorUnits += expected;
+  }
+
+  const transferredMinorUnits = transfers.reduce(
+    (total, transfer) => total + toMinorUnits(transfer.amount, 'USD'),
+    0
+  );
+  assertEqual(
+    transferredMinorUnits,
+    positiveTotalMinorUnits,
+    'exactly the outstanding money changes hands \u2014 not a penny more'
+  );
+  assertEqual(transferredMinorUnits, 30381, '$303.81 moves in total across the five payments');
+  assert(
+    transfers.length < (SOLVER_MEMBERS.length * (SOLVER_MEMBERS.length - 1)) / 2,
+    'the plan collapses 15 raw debts into strictly fewer payments'
+  );
+});
+
+test('applying the plan as recorded settlements zeroes every balance', () => {
+  const expenses = denseGraphExpenses();
+  const transfers = calculateSimplifiedDebts(SOLVER_MEMBERS, expenses, 'USD');
+
+  const settlements = transfers.map((transfer, index) =>
+    makeExpense({
+      id: `settle-${index}`,
+      amount: transfer.amount,
+      paidBy: [{ userId: transfer.fromUserId, amountPaid: transfer.amount }],
+      splitType: 'EXACT',
+      participantIds: [transfer.toUserId],
+      customValues: { [transfer.toUserId]: transfer.amount },
+      isSettlement: true,
+    })
+  );
+
+  const combined = [...expenses, ...settlements];
+  assertEqual(
+    calculateSimplifiedDebts(SOLVER_MEMBERS, combined, 'USD').length,
+    0,
+    'no debt remains once every suggested payment is recorded'
+  );
+  assert(isLedgerBalanced(SOLVER_MEMBERS, combined, 'USD'), 'the settled ledger reconciles to zero');
+
+  const settledBalances = calculateNetBalances(SOLVER_MEMBERS, combined, 'USD');
+  for (const memberId of SOLVER_MEMBERS) {
+    assertEqual(
+      toMinorUnits(settledBalances.get(memberId)!.toNumber(), 'USD'),
+      0,
+      `every balance for ${memberId} is zero after the plan is applied`
+    );
+  }
+});
+
 /* -------------------------------------------------------- seed dataset suite */
 
 section('Seed dataset \u2014 storage-free ledger audit');

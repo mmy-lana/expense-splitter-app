@@ -28,6 +28,7 @@ import {
   hashStringToColor,
   renderMoney,
 } from '../src/components/atoms';
+import { AVATAR_FALLBACK_COLORS } from '../src/components/atoms/UserAvatar';
 import {
   BALANCE_TONES,
   mintPalette,
@@ -55,7 +56,17 @@ import {
   GroupAnalytics,
   GroupLedgerTable,
   LedgerTotalsBar,
+  SettlementWizard,
 } from '../src/components/organisms';
+import type { SettlementWizardProps } from '../src/components/organisms';
+import { ConfigProvider } from 'antd';
+import {
+  createSnapshot,
+  parseSnapshot,
+  serializeSnapshot,
+} from '../src/services/ledgerSnapshot';
+import { SAMPLE_LEDGER_NAMES, buildSeedDataset } from '../src/services/seedDataset';
+import { buildSettlementPlan, suggestSettlementAmount } from '../src/utils/settlementPlan';
 import {
   ActivityFeedView,
   DashboardView,
@@ -122,7 +133,7 @@ test('balance tones resolve on the half-penny boundary', () => {
 test('every tone has a distinct colour and a human label', () => {
   const colors = [BALANCE_TONES.credit.text, BALANCE_TONES.debit.text, BALANCE_TONES.settled.text];
   assertEqual(new Set(colors).size, 3, 'the three tones must not share a colour');
-  assertEqual(BALANCE_TONES.credit.text, mintPalette.creditJade, 'credit uses jade');
+  assertEqual(BALANCE_TONES.credit.text, mintPalette.dark700, 'credit text uses the high-contrast mint');
   assertEqual(BALANCE_TONES.debit.text, mintPalette.debtCrimson, 'debit uses crimson');
   assertEqual(toneLabel('credit'), 'You are owed', 'credit label');
   assertEqual(toneLabel('debit'), 'You owe', 'debit label');
@@ -136,6 +147,96 @@ test('the responsive contract covers the validated viewports', () => {
   assertEqual(viewportTargets.desktop, 1024, '1024px desktop');
   assertEqual(viewportTargets.desktopUltra, 1440, '1440px wide desktop');
   assert(touchTarget.min >= 44, 'touch targets must be at least 44px');
+});
+
+/* --------------------------------------------- WCAG contrast pair sweep */
+
+/**
+ * Static half of the BATCH-05 dark-mode contrast sweep.
+ *
+ * The browser half measured every rendered text run of the production build
+ * under emulated `prefers-color-scheme: dark` (which renders byte-identically
+ * to light — the app pins `color-scheme: light`); this half locks the same
+ * result down for every documented text/surface pair in the design system, so a
+ * palette edit can never silently drop below WCAG AA again.
+ */
+const srgbLuminance = (hex: string): number => {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = (v: number): number => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return (
+    0.2126 * channel((n >> 16) & 255) +
+    0.7152 * channel((n >> 8) & 255) +
+    0.0722 * channel(n & 255)
+  );
+};
+
+const contrastRatio = (fg: string, bg: string): number => {
+  const a = srgbLuminance(fg);
+  const b = srgbLuminance(bg);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+};
+
+const assertAA = (fg: string, bg: string, label: string, min: number = 4.5): void => {
+  const ratio = contrastRatio(fg, bg);
+  assert(
+    ratio >= min - 0.005,
+    `${label}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1, below ${min}:1`
+  );
+};
+
+section('Contrast sweep \u2014 WCAG AA pairs (BATCH-05)');
+
+test('muted text tiers clear 4.5:1 on every surface the app paints', () => {
+  const surfaces = [
+    mintPalette.surface,
+    mintPalette.canvas,
+    mintPalette.tint50,
+    mintPalette.tint100,
+    '#F1F5F9',
+    mintPalette.debtTint,
+    mintPalette.warningTint,
+  ];
+  for (const bg of surfaces) {
+    assertAA(mintPalette.slateMuted, bg, 'muted text');
+    assertAA(mintPalette.slateBody, bg, 'body text');
+    assertAA(mintPalette.slateDark, bg, 'primary text');
+  }
+});
+
+test('balance tone text clears 4.5:1 on its own tone surfaces', () => {
+  assertAA(BALANCE_TONES.credit.text, mintPalette.surface, 'credit on white');
+  assertAA(BALANCE_TONES.credit.text, mintPalette.tint50, 'credit on tint');
+  assertAA(BALANCE_TONES.credit.text, mintPalette.tint100, 'credit on strong tint');
+  assertAA(BALANCE_TONES.debit.text, mintPalette.surface, 'debit on white');
+  assertAA(BALANCE_TONES.debit.text, mintPalette.debtTint, 'debit on debt tint');
+  assertAA(BALANCE_TONES.settled.text, mintPalette.surface, 'settled on white');
+  assertAA(BALANCE_TONES.settled.text, '#F1F5F9', 'settled on grey surface');
+});
+
+test('primary interactions clear 4.5:1 in both directions', () => {
+  for (const fill of [mintPalette.primary, mintPalette.primaryHover, mintPalette.primaryActive]) {
+    assertAA('#FFFFFF', fill, 'white label on primary fill');
+    assertAA(fill, mintPalette.surface, 'primary text on white');
+    assertAA(fill, mintPalette.canvas, 'primary text on canvas');
+    assertAA(fill, mintPalette.tint50, 'primary text on tint');
+  }
+  assertAA(mintPalette.dark800, mintPalette.tint100, 'selected menu item');
+});
+
+test('category chips, badges and avatar fallbacks clear 4.5:1', () => {
+  for (const meta of Object.values(CATEGORY_META)) {
+    assertAA(meta.color, meta.background, `category chip ${meta.label}`);
+    assertAA('#FFFFFF', meta.color, `solid category chip ${meta.label}`);
+  }
+  for (const fill of AVATAR_FALLBACK_COLORS) {
+    assertAA('#FFFFFF', fill, 'avatar initials');
+  }
+  assertAA('#0369A1', '#E0F2FE', 'info accent');
+  assertAA(mintPalette.warning, mintPalette.surface, 'warning text on white');
+  assertAA(mintPalette.warning, mintPalette.warningTint, 'warning text on its tint');
 });
 
 /* ------------------------------------------------------- CurrencyDisplay */
@@ -157,7 +258,7 @@ test('colours by balance tone and never leaves the sign ambiguous', () => {
     createElement(CurrencyDisplay, { amount: 42, colored: true, showSign: true })
   );
   assertContains(credit, '+$42.00', 'credit carries an explicit plus');
-  assertContains(credit, BALANCE_TONES.credit.text, 'credit uses the jade tone');
+  assertContains(credit, BALANCE_TONES.credit.text, 'credit uses the credit tone');
 
   const debit = render(
     createElement(CurrencyDisplay, { amount: -42, colored: true, showSign: true })
@@ -373,7 +474,7 @@ test('BalanceBadge derives its own label from the tone', () => {
 
 test('StatusPill covers info and warning accents', () => {
   const info = render(createElement(StatusPill, { tone: 'info', children: 'New' }));
-  assertContains(info, '#0284C7', 'info accent');
+  assertContains(info, '#0369A1', 'info accent');
 
   const warning = render(createElement(StatusPill, { tone: 'warning', children: 'Pending' }));
   assertContains(warning, '#B45309', 'warning accent');
@@ -1056,6 +1157,154 @@ test('DebtSummaryBar nets the plan for one person', () => {
   assertContains(markup, '6 raw debts → 1 payment', 'the consolidation is stated');
 });
 
+/* ------------------------------------------------- settle-up flow (claim) */
+
+section('SettlementWizard \u2014 settle-up flow (README claim: record a settlement)');
+
+/**
+ * The wizard's Modal renders through a client-only portal, and the server
+ * renderer refuses portals outright. These checks render the modal *inline*:
+ * a minimal DOM shim lets the portal layer's `canUseDom()` pass, and
+ * `getPopupContainer: () => false` marks the popup container as "no DOM node",
+ * which the portal resolves by rendering its children in place. The shim is
+ * installed only around these renders so every other check keeps pure-SSR
+ * semantics (the phone layout, for one, keys on `window` being absent).
+ */
+type GlobalBag = Record<string, unknown>;
+const globalBag = globalThis as unknown as GlobalBag;
+
+function renderWizard(overrides: Partial<SettlementWizardProps>): string {
+  const fakeElement = () => ({
+    nodeType: 1,
+    style: {},
+    innerHTML: '',
+    firstChild: null,
+    parentNode: null,
+    setAttribute: () => undefined,
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    appendChild: (child: unknown) => child,
+    removeChild: (child: unknown) => child,
+    insertBefore: (child: unknown) => child,
+    remove: () => undefined,
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    getElementsByTagName: () => [],
+  });
+  const fakeDocument = {
+    nodeType: 9,
+    createElement: fakeElement,
+    head: fakeElement(),
+    body: fakeElement(),
+    documentElement: fakeElement(),
+    activeElement: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementsByTagName: () => [],
+  };
+  const saved: GlobalBag = {
+    window: globalBag.window,
+    document: globalBag.document,
+    getComputedStyle: globalBag.getComputedStyle,
+  };
+  globalBag.window = {
+    document: fakeDocument,
+    innerWidth: 1280,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+  globalBag.document = fakeDocument;
+  globalBag.getComputedStyle = () => ({ getPropertyValue: () => '' });
+
+  try {
+    return render(
+      createElement(
+        ConfigProvider,
+        { getPopupContainer: () => false as unknown as HTMLElement },
+        createElement(SettlementWizard, {
+          open: true,
+          onClose: () => undefined,
+          users: ORG_MEMBERS,
+          expenses: ORG_EXPENSES,
+          currency: 'USD',
+          currentUserId: 'user-b',
+          defaultPayerId: 'user-b',
+          defaultReceiverId: 'user-a',
+          disableCelebration: true,
+          ...overrides,
+        })
+      )
+    );
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalBag[key];
+      else globalBag[key] = value;
+    }
+  }
+}
+
+/** Sarah owes Alex $15.00 across the two ORG rows. */
+const SETTLE_FROM = 'user-b';
+const SETTLE_TO = 'user-a';
+
+test('drives the settle flow with the exact outstanding amount pre-filled', () => {
+  const suggested = suggestSettlementAmount(SETTLE_FROM, SETTLE_TO, ORG_EXPENSES, 'USD');
+  assertEqual(suggested, 15, 'the planner suggests exactly what Sarah owes Alex');
+
+  const plan = buildSettlementPlan({
+    fromUserId: SETTLE_FROM,
+    toUserId: SETTLE_TO,
+    amount: suggested,
+    currency: 'USD',
+    expenses: ORG_EXPENSES,
+  });
+  assert(plan.clearsBalance, 'the pre-filled amount really does clear the debt');
+
+  const markup = renderWizard({ defaultAmount: suggested });
+  assertContains(markup, 'Record a payment', 'the settle flow is titled');
+  assertContains(markup, 'Sarah Chen', 'the payer is named');
+  assertContains(markup, 'Alex Rivera', 'the recipient is named');
+  assertContains(markup, 'Sarah owes Alex', 'the outstanding position is stated in words');
+  assertContains(markup, '$15.00', 'the outstanding amount is shown');
+  assertContains(markup, 'clears the balance', 'the full payment is flagged as settling the debt');
+  assertContains(markup, 'Record payment of $15.00', 'the call to action states the exact amount');
+});
+
+test('a partial payment states what would remain instead of claiming it clears', () => {
+  const plan = buildSettlementPlan({
+    fromUserId: SETTLE_FROM,
+    toUserId: SETTLE_TO,
+    amount: 9,
+    currency: 'USD',
+    expenses: ORG_EXPENSES,
+  });
+  assertEqual(plan.remainingAfter, 6, 'the planner reports exactly what would remain');
+
+  const markup = renderWizard({ defaultAmount: 9 });
+  assertContains(markup, 'would remain', 'the remainder is stated');
+  assertContains(markup, '$6.00', 'the remainder amount is shown');
+  assertAbsent(markup, 'clears the balance', 'a partial payment does not claim to settle');
+  assertContains(markup, 'Record payment of $9.00', 'the button records the chosen amount');
+});
+
+test('the settle flow blocks invalid payments before anything is written', () => {
+  const zero = renderWizard({ defaultAmount: 0 });
+  assertContains(zero, 'Use full amount', 'the exact outstanding amount is one click away');
+  assertContains(zero, 'disabled=""', 'a zero amount cannot be recorded');
+
+  const self = renderWizard({
+    defaultPayerId: 'user-a',
+    defaultReceiverId: 'user-a',
+    defaultAmount: 15,
+  });
+  assertContains(self, 'Choose two different people', 'self-payment is blocked with an explanation');
+});
+
 section('GroupLedgerTable \u2014 ledger rendering');
 
 test('offers a single call to action when the ledger is empty', () => {
@@ -1428,6 +1677,52 @@ test('the bottom navigation is marked so desktop CSS can hide it', () => {
   assertContains(markup, 'mobile-bottom-nav', 'the nav is classed for the responsive stylesheet');
   assertContains(markup, 'aria-label="Primary navigation"', 'the nav is a labelled landmark');
   assertContains(markup, 'aria-current="page"', 'the active destination is announced');
+});
+
+section('Sample-ledgers disclosure banner \u2014 explicit demo-data notice');
+
+test('the banner is visible in the shell and names every sample ledger', () => {
+  const markup = render(
+    createElement(ResponsiveAppShell, {
+        users: TPL_MEMBERS,
+        groups: [TPL_GROUP],
+        currentUserId: 'user-a',
+        activeTab: 'DASHBOARD',
+        onTabChange: noop,
+        onSwitchUser: noop,
+        onAddExpense: noop,
+        onSettleUp: noop,
+        onOpenBackup: noop,
+        onNewGroup: noop,
+        children: null,
+      })
+  );
+  assertContains(markup, 'Sample ledgers', 'the banner states its subject');
+  assertContains(markup, 'fictional', 'the banner says the people and expenses are fictional');
+  assertContains(markup, 'data-testid="sample-ledgers-banner"', 'the banner carries a stable hook');
+  for (const name of [
+    SAMPLE_LEDGER_NAMES.APARTMENT,
+    SAMPLE_LEDGER_NAMES.KYOTO,
+    SAMPLE_LEDGER_NAMES.CABIN,
+  ]) {
+    assertContains(markup, name, `the banner names the sample ledger ${name}`);
+  }
+});
+
+test('the disclosed names are exactly the seeded ledger names', () => {
+  const seededNames = buildSeedDataset(0)
+    .groups.map((group) => group.name)
+    .sort();
+  const bannerNames = [
+    SAMPLE_LEDGER_NAMES.APARTMENT,
+    SAMPLE_LEDGER_NAMES.KYOTO,
+    SAMPLE_LEDGER_NAMES.CABIN,
+  ].sort();
+  assertEqual(
+    seededNames.join(' | '),
+    bannerNames.join(' | '),
+    'the banner copy cannot drift from the seeded ledgers'
+  );
 });
 
 section('DashboardView \u2014 aggregate position and ledgers');
@@ -2012,6 +2307,87 @@ test('every tab the shell renders resolves to a route', () => {
     const route = routeForTab(tab.key);
     assertEqual(resolveRoute(route).tab, tab.key, `${tab.key} round-trips through its route`);
   }
+});
+
+/* --------------------------------------------------- reload persistence */
+
+section('Reload persistence \u2014 the saved ledger survives a reload');
+
+/**
+ * A reload re-reads the rows the app persisted and re-derives every view from
+ * them. The persistence boundary is plain JSON-serialisable rows (the same
+ * shape Dexie stores and the backup format carries), so these checks push the
+ * ledger through that boundary and require the reloaded app to look — and
+ * count — exactly like the one that was saved.
+ */
+const RELOAD_EXPENSES: ExpenseItem[] = [dinnerExpense, settlementExpense, ...TPL_EXPENSES];
+
+const reloadRows = (): ExpenseItem[] => {
+  const persisted = serializeSnapshot(
+    createSnapshot({
+      users: TPL_MEMBERS,
+      groups: [TPL_GROUP],
+      expenses: RELOAD_EXPENSES,
+      activities: TPL_ACTIVITIES,
+      timestamp: '2026-09-12T12:00:00.000Z',
+    })
+  );
+  const { snapshot, report: importReport } = parseSnapshot(persisted);
+  assert(importReport.valid, 'the persisted ledger parses back cleanly');
+  assertEqual(importReport.skipped.length, 0, 'no row is dropped across the reload');
+  return snapshot.expenses;
+};
+
+const renderGroupView = (expenses: ExpenseItem[]): string =>
+  render(
+    createElement(GroupDetailView, {
+      group: TPL_GROUP,
+      members: TPL_MEMBERS,
+      membersMap: TPL_MEMBER_MAP,
+      currentUserId: 'user-a',
+      expenses,
+      filters: TPL_FILTERS,
+      filteredExpenses: expenses,
+      onBack: noop,
+      onAddExpense: noop,
+      onEditGroup: noop,
+      onAddMember: noop,
+      onRemoveMember: noop,
+      onDeleteGroup: noop,
+      onSelectFriend: noop,
+      onEditExpense: noop,
+      onDeleteExpense: noop,
+      onViewReceipt: noop,
+      onSettleTransfer: noop,
+      onSettleMember: noop,
+    })
+  );
+
+test('a saved ledger reloads into a byte-identical group view', () => {
+  const before = renderGroupView(RELOAD_EXPENSES);
+  assertContains(before, '$470.00', 'the pre-reload view reports the real spend total');
+
+  const after = renderGroupView(reloadRows());
+  assert(before === after, 'the reloaded render must be byte-identical to the pre-reload render');
+});
+
+test('the reloaded rows keep every balance to the cent', () => {
+  const memberIds = TPL_MEMBERS.map((member) => member.id);
+  const beforeBalances = calculateNetBalances(memberIds, RELOAD_EXPENSES, 'USD');
+  const afterBalances = calculateNetBalances(memberIds, reloadRows(), 'USD');
+
+  for (const member of TPL_MEMBERS) {
+    assertEqual(
+      afterBalances.get(member.id)?.toString(),
+      beforeBalances.get(member.id)?.toString(),
+      `the net balance for ${member.name} survives the reload`
+    );
+  }
+  assertEqual(
+    afterBalances.get('user-a')?.toNumber(),
+    178.33,
+    'Alex is still owed $178.33 after the reload'
+  );
 });
 
 /* ------------------------------------------------------ accessibility gate */
