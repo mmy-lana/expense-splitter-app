@@ -54,14 +54,23 @@ Experience the core ledger mechanics immediately on the live deployment:
 ### Installation
 
 1. Clone the repository:
+
+   ```bash
    git clone https://github.com/mmy-lana/expense-splitter-app.git
    cd expense-splitter-app
+   ```
 
 2. Install dependencies:
+
+   ```bash
    pnpm install
+   ```
 
 3. Run the development server:
+
+   ```bash
    pnpm run dev
+   ```
 
 4. Open http://localhost:3000 in your browser.
 
@@ -72,16 +81,28 @@ Experience the core ledger mechanics immediately on the live deployment:
 The repository includes a dependency-free test harness that validates engine math and rendered UI contracts against production acceptance criteria:
 
 * Run mathematical engine and snapshot verification:
+
+  ```bash
   pnpm run verify:engine
+  ```
 
 * Run SSR UI rendering and accessibility verification:
+
+  ```bash
   pnpm run verify:ui
+  ```
 
 * Run the full verification suite:
+
+  ```bash
   pnpm run verify
+  ```
 
 * Run TypeScript type checking:
+
+  ```bash
   pnpm run typecheck
+  ```
 
 ---
 
@@ -99,4 +120,3 @@ Data persists locally across four IndexedDB object stores:
 ## License
 
 MIT — see the [LICENSE](LICENSE) file for details.
-```
